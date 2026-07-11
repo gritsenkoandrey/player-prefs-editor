@@ -1,0 +1,8 @@
+{
+  "name": "com.gritsenkoandrey.playerprefs-editor",
+  "version": "1.0.0",
+  "displayName": "Advanced PlayerPrefs Editor",
+  "description": "A powerful, UI Toolkit based PlayerPrefs editor and viewer.",
+  "unity": "2021.3",
+  "dependencies": {}
+}
