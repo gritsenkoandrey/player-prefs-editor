@@ -412,8 +412,8 @@ namespace PlayerPrefsEditor.Editor
                 
                 return _sortAscending ? result : -result;
             });
-            
-            _listView.Rebuild();
+
+            _listView?.Rebuild();
         }
 
         private void RefreshList()
