@@ -1,52 +1,83 @@
-# Advanced PlayerPrefs Editor
+# Advanced PlayerPrefs Editor for Unity
 
-A powerful, UI Toolkit based PlayerPrefs editor and viewer for Unity. 
+A powerful, fast, and modern UI Toolkit based PlayerPrefs editor and JSON utility for Unity.
 
-This plugin provides a modern, fast, and feature-rich interface to view, edit, and manage your PlayerPrefs directly within the Unity Editor. It is designed to handle thousands of keys efficiently and offers tools that the default Unity Editor lacks.
+Designed to handle thousands of keys efficiently with zero editor lag, **Advanced PlayerPrefs Editor** offers a feature-complete solution to view, edit, debug, profile, and manage your game's `PlayerPrefs` directly within the Unity Editor.
 
-## Features
+---
 
-*   **Modern UI Toolkit Interface:** Built with Unity's modern UI framework, ensuring high performance (via virtualization) even with thousands of keys.
-*   **Cross-Platform Support (Editor):** Reads PlayerPrefs natively on both **Windows** (Registry) and **macOS** (plist files).
-*   **Project vs. System Separation:** Automatically filters out Unity's internal system keys (like `unity.cloud_userid` or `unitygraphicsquality`), keeping your project's data clean and easy to find.
-*   **Live Editing:** Double-click any value to edit it inline. Supports type validation for Int and Float.
-*   **JSON Viewer & Editor:** Automatically detects JSON strings and provides a dedicated editor window with Pretty Print (Format) and Minify capabilities.
-*   **Search, Filtering & Sorting:** Instantly search through keys and values. Click on column headers (Key, Type, Value) to sort the list alphabetically.
-*   **Favorites (Pinned Keys):** Click the star (★) next to any key to pin it to the top of the list. Favorites are saved across Editor sessions.
-*   **Auto-Refresh in Play Mode:** Toggle the Auto-Refresh button to automatically update the list when PlayerPrefs change while the game is running.
-*   **Import / Export:** Export your current PlayerPrefs to a JSON file and import them back. Great for sharing save states or backing up data before testing.
-*   **Add / Delete Keys:** Easily add new keys of any type or delete existing ones. Includes a "Delete All" safeguard.
+## 🌟 Features
 
-## Installation
+*   **⚡️ Modern UI Toolkit Interface:** Virtualized `ListView` rendering ensures smooth 60+ FPS performance even with thousands of keys.
+*   **💻 Native Cross-Platform Parsing:** Reads PlayerPrefs natively on **Windows** (Registry) and **macOS** (`.plist` files).
+*   **🗂 Project vs. System Separation:** Automatically filters out Unity's internal system keys (e.g. `unity.cloud_userid`, `unitygraphicsquality`), keeping your project's save data clean and focused.
+*   **✏️ Inline Live Editing:** Double-click any value to edit it inline with real-time type validation for `Int`, `Float`, and `String`.
+*   **📸 Save States & Profiles:** Save complete snapshots of your PlayerPrefs states (e.g. *"Tutorial Completed"*, *"Level 50"*, *"Empty Save"*) to `UserSettings/PlayerPrefsProfiles/`. Restore them in 1-click with **Replace All** or **Merge** modes.
+*   **📊 Real-time Statistics & Info Panel:** Displays active key counters (Filtered/Total, Project/System), type breakdown (`Int`, `Float`, `String`, `JSON`), storage location path, and estimated memory footprint (`Bytes` / `KB` / `MB`).
+*   **🧩 Smart Helper Types (Bools, Colors, Vectors, Base64):**
+    *   **Bools:** 1-click `☑ True` / `☐ False` toggle for `Int` (`0/1`) and `String` (`true/false`) keys.
+    *   **Colors:** Live color swatch preview for Hex (`#FF0000`, `FF0000FF`) color strings.
+    *   **Vectors:** `Vec2` / `Vec3` / `Vec4` badges for coordinate strings.
+    *   **Base64 / Encryption:** Automatic Base64 detection with a `🔓` decoder window to view, edit, and re-encode obfuscated data.
+*   **📄 Integrated JSON Viewer & Editor:** Automatically detects JSON strings and provides a dedicated window with **Format (Pretty Print)**, **Minify**, and inline saving.
+*   **🔍 Standalone JSON Diff Utility:** Compare two JSON snippets side-by-side with line-by-line diff highlighting, key sorting normalization, formatting, minifying, and swapping capabilities.
+*   **🔍 Search, Filtering & Sorting:** Fast key/value search and multi-column sorting (Key, Type, Value).
+*   **⭐ Favorites (Pinned Keys):** Pin critical keys to the top of the list with a star (★). Favorites persist across Editor sessions.
+*   **🟢 Real-time Change Highlighting:** Newly added or modified keys visually flash with a green highlight tint in real time, automatically fading after a few seconds.
+*   **🕵️‍♂️ Audit Log (Change Monitor):** Dedicated toggleable change history drawer that records every `Added`, `Modified`, or `Deleted` key event with precise timestamps `[HH:mm:ss]`, old vs. new value diffs, and search filtering.
+*   **🔄 Auto-Refresh in Play Mode:** Automatically tracks and updates modified keys in real time while your game is running in Play Mode.
+*   **📁 Import & Export:** Export currently filtered PlayerPrefs to a formatted JSON file or import them back for easy team sharing and testing.
+*   **➕ Add & Delete Keys:** Easily add new keys of any type or delete individual keys, with a "Delete All" safeguard dialog.
 
-You can install this package via the Unity Package Manager using the Git URL.
+---
 
-1. Open Unity and go to **Window > Package Manager**.
-2. Click the `+` button in the top left corner.
+## 📦 Installation
+
+You can install this package via the **Unity Package Manager**:
+
+1. Open Unity and navigate to **Window > Package Manager**.
+2. Click the `+` button in the top-left corner.
 3. Select **"Add package from git URL..."**.
-4. Enter the following URL:
-   `https://github.com/gritsenkoandrey/player-prefs-editor.git`
+4. Enter the repository URL:
+   ```text
+   https://github.com/gritsenkoandrey/player-prefs-editor.git
+   ```
 5. Click **Add**.
 
-## Usage
+---
 
-Once installed, you can open the editor window by navigating to:
+## 🚀 Usage
 
-**Tools > PlayerPrefs Editor**
+Open the tools via the Unity main menu:
 
-### How to use:
-*   **Switching Views:** Use the `Project` and `System` toggle buttons at the top to switch between your game's data and Unity's internal data.
-*   **Sorting & Favorites:** Click column headers to sort. Click the star icon next to a key to pin it to the top.
-*   **Editing:** Double-click on any value in the `Value` column to edit it. Press `Enter` to save or `Esc` to cancel.
-*   **JSON Data:** If a string value contains JSON, a blue `{}` button will appear next to it. Click it to open the advanced JSON editor.
-*   **Auto-Refresh:** Enable the Auto-Refresh toggle in the toolbar to see live changes while in Play Mode.
-*   **Export/Import:** Use the Export button to save the *currently filtered* list of keys to a file. Use Import to load them back.
+*   **Tools > Utils > Player Prefs Editor** — Main PlayerPrefs manager window.
+*   **Tools > Utils > JSON Diff & Minifier** — Standalone JSON comparison and formatting window.
 
-## Compatibility
+### Main Editor Controls:
+*   **Category Toggles (`Project` / `System`):** Switch between your project's custom save keys and Unity's internal system keys.
+*   **Search Bar:** Filter keys and values instantly by typing in the search box.
+*   **Inline Editing:** Double-click any cell in the **Value** column to modify it. Press `Enter` to save or `Esc` to cancel.
+*   **Favorites:** Click the star (`★`) icon to pin important keys to the top.
+*   **JSON Editor (`{}` button):** Appears automatically on string values that contain valid JSON. Opens a formatted JSON editor.
+*   **Profiles Menu (`Profiles ▾`):**
+    *   *Save Current State as Profile...* — Prompt to save a snapshot of all current keys under a custom name.
+    *   *Apply > [Profile Name] (Replace All)* — Clears existing PlayerPrefs and restores the snapshot.
+    *   *Apply > [Profile Name] (Merge)* — Overwrites matching keys while keeping unmentioned keys intact.
+    *   *Manage > Overwrite / Delete* — Update or remove existing profiles.
+    *   *Open Profiles Folder* — Opens the `UserSettings/PlayerPrefsProfiles/` folder in OS File Explorer/Finder.
+*   **Auto-Refresh (`Auto` toggle):** Continuously polls for changes every second during Play Mode.
+*   **Audit Log Toggle (Console icon):** Opens the collapsible **Audit Log** change monitor drawer at the bottom of the window to inspect real-time history of created, modified, or deleted keys with timestamps and value diffs.
+*   **Export / Import:** Backup or transfer filtered keys to/from external `.json` files.
 
-*   Unity 2021.3 or newer (requires UI Toolkit).
-*   Tested on Windows and macOS.
+---
 
-## License
+## 🛠 Compatibility & Requirements
 
-MIT License. See the [LICENSE](LICENSE) file for details.
+*   **Unity Version:** Unity 2021.3 LTS or newer (requires UI Toolkit).
+*   **Operating Systems:** Windows 10/11 & macOS.
+
+---
+
+## 📄 License
+
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.

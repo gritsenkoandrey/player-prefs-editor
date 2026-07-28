@@ -9,11 +9,11 @@ using UnityEngine.UIElements;
 
 namespace PlayerPrefsEditor.Editor
 {
-    public class PlayerPrefsWindow : EditorWindow
+    public sealed class PlayerPrefsWindow : EditorWindow
     {
         private ListView _listView;
         private List<PrefItem> _allPrefs = new ();
-        private readonly List<PrefItem> _filteredPrefs = new ();
+        private readonly List<PrefItem> _filteredPrefs = new (); 
         
         private PrefCategory _currentCategory = PrefCategory.Project;
         private string _searchQuery = "";
@@ -23,6 +23,9 @@ namespace PlayerPrefsEditor.Editor
         private bool _sortAscending = true;
         
         private readonly HashSet<string> _favorites = new ();
+        private PrefsInfoPanel _infoPanel;
+        private AuditLogPanel _auditLogPanel;
+        private bool _auditLogVisible = false;
         private Dictionary<SortColumn, Label> _headerLabels;
         private double _lastRefreshTime;
         private bool _autoRefreshEnabled = true;
@@ -30,7 +33,7 @@ namespace PlayerPrefsEditor.Editor
         private const string FAVORITES_PREFS_KEY = "PlayerPrefsEditor.Favorites";
         private const double AUTO_REFRESH_INTERVAL = 1.0;
 
-        [MenuItem("Tools/Player Prefs Editor")]
+        [MenuItem("Tools/Utils/Player Prefs Editor")]
         public static void ShowExample()
         {
             PlayerPrefsWindow wnd = GetWindow<PlayerPrefsWindow>();
@@ -128,6 +131,10 @@ namespace PlayerPrefsEditor.Editor
             importBtn.style.marginLeft = 5;
             toolbar.Add(importBtn);
 
+            Button profilesBtn = CreateIconButton("Profiles ▾", "Preset.Context", ShowProfilesMenu, null, null, "Profiles (Save States)");
+            profilesBtn.style.marginLeft = 10;
+            toolbar.Add(profilesBtn);
+
             VisualElement spacer = new ()
             {
                 style =
@@ -164,59 +171,41 @@ namespace PlayerPrefsEditor.Editor
             });
             toolbar.Add(autoRefreshToggle);
 
+            ToolbarToggle auditLogToggle = new ()
+            {
+                tooltip = "Toggle Audit Log (Change Monitor)",
+                value = _auditLogVisible,
+                style = { marginLeft = 5 }
+            };
+
+            Texture2D consoleIcon = EditorGUIUtility.IconContent("d_UnityEditor.ConsoleWindow")?.image as Texture2D;
+            if (consoleIcon != null)
+            {
+                auditLogToggle.Add(new Image { image = consoleIcon, style = { width = 16, height = 16 } });
+            }
+            else
+            {
+                auditLogToggle.text = "Audit";
+            }
+
+            auditLogToggle.RegisterValueChangedCallback(evt =>
+            {
+                _auditLogVisible = evt.newValue;
+                if (_auditLogPanel != null)
+                {
+                    _auditLogPanel.style.display = _auditLogVisible ? DisplayStyle.Flex : DisplayStyle.None;
+                }
+            });
+            toolbar.Add(auditLogToggle);
+
             Button deleteAllBtn = CreateIconButton("", "TreeEditor.Trash", DeleteAll, new Color(0.8f, 0.2f, 0.2f), Color.white, "Delete All");
             deleteAllBtn.style.marginLeft = 10;
             toolbar.Add(deleteAllBtn);
 
             root.Add(toolbar);
 
-            VisualElement infoBar = new ()
-            {
-                style =
-                {
-                    flexDirection = FlexDirection.Row,
-                    paddingBottom = 4,
-                    paddingTop = 4,
-                    paddingLeft = 8,
-                    paddingRight = 8,
-                    backgroundColor = new Color(0, 0, 0, 0.1f),
-                    borderBottomWidth = 1,
-                    borderBottomColor = Color.gray,
-                    alignItems = Align.Center
-                }
-            };
-            
-            string osIconName = PlayerPrefsProvider.GetPlatformIconName();
-            
-            Texture2D osIconTex = EditorGUIUtility.IconContent(osIconName)?.image as Texture2D;
-            
-            if (osIconTex != null)
-            {
-                Image osIcon = new ()
-                {
-                    image = osIconTex, style =
-                    {
-                        width = 16, 
-                        height = 16, 
-                        marginRight = 6
-                    }
-                };
-                
-                infoBar.Add(osIcon);
-            }
-            
-            Label pathLabel = new (PlayerPrefsProvider.GetStoragePath())
-            {
-                style = 
-                { 
-                    unityFontStyleAndWeight = FontStyle.Italic, 
-                    color = new Color(0.6f, 0.6f, 0.6f) 
-                }
-            };
-            
-            infoBar.Add(pathLabel);
-            
-            root.Add(infoBar);
+            _infoPanel = new ();
+            root.Add(_infoPanel);
 
             VisualElement header = new ()
             {
@@ -303,21 +292,46 @@ namespace PlayerPrefsEditor.Editor
 
             root.Add(_listView);
 
+            _auditLogPanel = new ()
+            {
+                style =
+                {
+                    display = _auditLogVisible ? DisplayStyle.Flex : DisplayStyle.None
+                }
+            };
+            root.Add(_auditLogPanel);
+
             RefreshList();
         }
 
         private void OnEnable()
         {
             EditorApplication.update += OnEditorUpdate;
+            EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
         }
 
         private void OnDisable()
         {
             EditorApplication.update -= OnEditorUpdate;
+            EditorApplication.playModeStateChanged -= OnPlayModeStateChanged;
+            _auditLogPanel?.DetachEvents();
+        }
+
+        private void OnPlayModeStateChanged(PlayModeStateChange state)
+        {
+            if (state is PlayModeStateChange.ExitingPlayMode or PlayModeStateChange.EnteredEditMode)
+            {
+                CheckForChangesAndRefresh();
+            }
         }
 
         private void OnEditorUpdate()
         {
+            if (AuditLogService.HasRecentChanges(EditorApplication.timeSinceStartup))
+            {
+                _listView?.RefreshItems();
+            }
+
             if (!_autoRefreshEnabled || !Application.isPlaying)
             {
                 return;
@@ -361,6 +375,7 @@ namespace PlayerPrefsEditor.Editor
 
             if (hasChanges)
             {
+                AuditLogService.TrackChanges(_allPrefs, currentPrefs, EditorApplication.timeSinceStartup);
                 _allPrefs = currentPrefs;
                 
                 ApplyFilters();
@@ -413,6 +428,7 @@ namespace PlayerPrefsEditor.Editor
                 return _sortAscending ? result : -result;
             });
 
+            _infoPanel?.UpdateStats(_allPrefs, _filteredPrefs);
             _listView?.Rebuild();
         }
 
@@ -424,7 +440,10 @@ namespace PlayerPrefsEditor.Editor
 
         private void DeleteAll()
         {
-            if (EditorUtility.DisplayDialog("Delete All PlayerPrefs", "Are you sure you want to delete ALL PlayerPrefs? This action cannot be undone.", "Yes, Delete All", "Cancel"))
+            if (EditorUtility.DisplayDialog(
+                "Delete All PlayerPrefs", 
+                "Are you sure you want to delete ALL PlayerPrefs? This action cannot be undone.", 
+                "Yes, Delete All", "Cancel"))
             {
                 PlayerPrefs.DeleteAll();
                 PlayerPrefs.Save();
@@ -437,11 +456,93 @@ namespace PlayerPrefsEditor.Editor
             AddKeyWindow.ShowDialog(this);
         }
 
+        private void ShowProfilesMenu()
+        {
+            GenericMenu menu = new ();
+
+            menu.AddItem(new ("Save Current State as Profile..."), false, () => 
+            {
+                SaveProfileWindow.ShowDialog(_allPrefs, RefreshList);
+            });
+
+            menu.AddItem(new ("Open Profiles Folder"), false, () => 
+            {
+                ProfilesService.OpenProfilesFolder();
+            });
+
+            List<string> profiles = ProfilesService.GetProfileNames();
+
+            if (profiles.Count > 0)
+            {
+                menu.AddSeparator("");
+
+                foreach (string profile in profiles)
+                {
+                    string p = profile;
+
+                    menu.AddItem(new ($"Apply/{p} (Replace All)"), false, () => 
+                    {
+                        if (EditorUtility.DisplayDialog(
+                            "Apply Profile", 
+                            $"Are you sure you want to replace ALL PlayerPrefs with profile '{p}'?", 
+                            "Yes, Replace", "Cancel"))
+                        {
+                            if (ProfilesService.LoadProfile(p, true))
+                            {
+                                RefreshList();
+                            }
+                        }
+                    });
+
+                    menu.AddItem(new ($"Apply/{p} (Merge)"), false, () => 
+                    {
+                        if (ProfilesService.LoadProfile(p, false))
+                        {
+                            RefreshList();
+                        }
+                    });
+
+                    menu.AddItem(new ($"Manage/{p}/Overwrite with Current State"), false, () => 
+                    {
+                        if (EditorUtility.DisplayDialog(
+                            "Overwrite Profile", 
+                            $"Overwrite profile '{p}' with current PlayerPrefs state?", 
+                            "Yes, Overwrite", "Cancel"))
+                        {
+                            ProfilesService.SaveProfile(p, _allPrefs);
+                        }
+                    });
+
+                    menu.AddItem(new ($"Manage/{p}/Delete"), false, () => 
+                    {
+                        if (EditorUtility.DisplayDialog(
+                            "Delete Profile", $"Are you sure you want to delete profile '{p}'?", 
+                            "Yes, Delete", 
+                            "Cancel"))
+                        {
+                            ProfilesService.DeleteProfile(p);
+                        }
+                    });
+                }
+            }
+            else
+            {
+                menu.AddSeparator("");
+                menu.AddDisabledItem(new ("No saved profiles"));
+            }
+
+            menu.ShowAsContext();
+        }
+
         public void AddNewKey(string key, PrefType type, string value)
         {
             if (PlayerPrefs.HasKey(key))
             {
-                if (!EditorUtility.DisplayDialog("key Exists", $"The key '{key}' already exists. Do you want to overwrite it?", "Yes", "No"))
+                if (!EditorUtility.DisplayDialog(
+                    "key Exists", 
+                    $"The key '{key}' already exists. Do you want to overwrite it?", 
+                    "Yes", 
+                    "No"))
                 {
                     return;
                 }
@@ -475,6 +576,9 @@ namespace PlayerPrefsEditor.Editor
                     PlayerPrefs.SetString(key, value);
                     break;
             }
+
+            PrefChangeType changeType = PlayerPrefs.HasKey(key) ? PrefChangeType.Modified : PrefChangeType.Added;
+            AuditLogService.LogManualChange(key, changeType, PlayerPrefs.HasKey(key) ? "..." : null, value, EditorApplication.timeSinceStartup);
 
             PlayerPrefs.Save();
             RefreshList();
@@ -571,6 +675,67 @@ namespace PlayerPrefsEditor.Editor
                 }
             };
             
+            VisualElement colorPreview = new ()
+            {
+                name = "colorPreview",
+                style =
+                {
+                    width = 14,
+                    height = 14,
+                    marginRight = 6,
+                    borderTopLeftRadius = 3,
+                    borderTopRightRadius = 3,
+                    borderBottomLeftRadius = 3,
+                    borderBottomRightRadius = 3,
+                    borderBottomWidth = 1,
+                    borderTopWidth = 1,
+                    borderLeftWidth = 1,
+                    borderRightWidth = 1,
+                    borderBottomColor = Color.gray,
+                    borderTopColor = Color.gray,
+                    borderLeftColor = Color.gray,
+                    borderRightColor = Color.gray,
+                    display = DisplayStyle.None
+                }
+            };
+
+            Button boolToggleBtn = new ()
+            {
+                name = "boolToggleBtn",
+                style =
+                {
+                    height = 18,
+                    fontSize = 10,
+                    marginRight = 6,
+                    paddingLeft = 4,
+                    paddingRight = 4,
+                    display = DisplayStyle.None
+                }
+            };
+
+            Label vecBadge = new ()
+            {
+                name = "vecBadge",
+                style =
+                {
+                    fontSize = 10,
+                    unityFontStyleAndWeight = FontStyle.Bold,
+                    color = new Color(0.4f, 0.9f, 0.9f),
+                    backgroundColor = new Color(0.1f, 0.3f, 0.4f, 0.5f),
+                    paddingLeft = 4,
+                    paddingRight = 4,
+                    marginRight = 6,
+                    borderTopLeftRadius = 2,
+                    borderTopRightRadius = 2,
+                    borderBottomLeftRadius = 2,
+                    borderBottomRightRadius = 2,
+                    display = DisplayStyle.None
+                }
+            };
+
+            valueContainer.Add(colorPreview);
+            valueContainer.Add(boolToggleBtn);
+            valueContainer.Add(vecBadge);
             valueContainer.Add(valueLabel);
             valueContainer.Add(valueField);
 
@@ -585,6 +750,32 @@ namespace PlayerPrefsEditor.Editor
                     alignItems = Align.Center
                 }
             };
+
+            Button base64Btn = CreateIconButton("", "d_UnLOCKED", null, new Color(0.6f, 0.4f, 0.8f), Color.white, "Decode Base64 / Obfuscated string");
+            base64Btn.name = "base64Btn";
+            base64Btn.style.width = 25;
+            base64Btn.style.height = 20;
+            base64Btn.style.marginRight = 5;
+            base64Btn.style.display = DisplayStyle.None;
+            base64Btn.clicked += () =>
+            {
+                if (base64Btn.userData is PrefItem prefItem)
+                {
+                    if (PrefHelperTypesService.IsBase64(prefItem.value, out string decodedText))
+                    {
+                        Base64ViewerWindow.ShowDialog(prefItem.key, prefItem.value, decodedText, (newBase64) =>
+                        {
+                            PlayerPrefs.SetString(prefItem.key, newBase64);
+                            PlayerPrefs.Save();
+                            prefItem.value = newBase64;
+                            AuditLogService.LogManualChange(prefItem.key, PrefChangeType.Modified, prefItem.value, newBase64, EditorApplication.timeSinceStartup);
+                            RefreshList();
+                        });
+                    }
+                }
+            };
+
+            actionsContainer.Add(base64Btn);
             
             Button jsonBtn = CreateIconButton("", "d_TextAsset Icon", null, new Color(0.2f, 0.4f, 0.6f), Color.white);
             jsonBtn.name = "jsonBtn";
@@ -623,8 +814,13 @@ namespace PlayerPrefsEditor.Editor
                 
                 if (!string.IsNullOrEmpty(key))
                 {
-                    if (EditorUtility.DisplayDialog("Delete key", $"Are you sure you want to delete the key '{key}'?", "Yes", "Cancel"))
+                    if (EditorUtility.DisplayDialog(
+                        "Delete key", 
+                        $"Are you sure you want to delete the key '{key}'?", 
+                        "Yes", 
+                        "Cancel"))
                     {
+                        AuditLogService.LogManualChange(key, PrefChangeType.Deleted, null, null, EditorApplication.timeSinceStartup);
                         PlayerPrefs.DeleteKey(key);
                         PlayerPrefs.Save();
                         RefreshList();
@@ -662,6 +858,15 @@ namespace PlayerPrefsEditor.Editor
             PrefItem item = _filteredPrefs[i];
             
             e.userData = i;
+
+            if (AuditLogService.IsRecentlyChanged(item.key, EditorApplication.timeSinceStartup))
+            {
+                e.style.backgroundColor = new Color(0.18f, 0.45f, 0.25f, 0.4f);
+            }
+            else
+            {
+                e.style.backgroundColor = StyleKeyword.Null;
+            }
             
             Button favBtn = e.Q<Button>("favBtn");
             bool isFav = _favorites.Contains(item.key);
@@ -698,6 +903,49 @@ namespace PlayerPrefsEditor.Editor
             valueField.UnregisterCallback<FocusOutEvent>(OnEditFocusOut);
             valueField.UnregisterCallback<KeyDownEvent>(OnEditKeyDown);
 
+            VisualElement colorPreview = e.Q<VisualElement>("colorPreview");
+            Button boolToggleBtn = e.Q<Button>("boolToggleBtn");
+            Label vecBadge = e.Q<Label>("vecBadge");
+
+            if (PrefHelperTypesService.IsBool(item, out bool boolVal))
+            {
+                boolToggleBtn.style.display = DisplayStyle.Flex;
+                boolToggleBtn.text = boolVal ? "☑ True" : "☐ False";
+                boolToggleBtn.style.color = boolVal ? new Color(0.4f, 1f, 0.4f) : new Color(0.9f, 0.5f, 0.5f);
+                boolToggleBtn.clickable = new (() =>
+                {
+                    string oldVal = item.value;
+                    PrefHelperTypesService.ToggleBool(item);
+                    AuditLogService.LogManualChange(item.key, PrefChangeType.Modified, oldVal, item.value, EditorApplication.timeSinceStartup);
+                    RefreshList();
+                });
+            }
+            else
+            {
+                boolToggleBtn.style.display = DisplayStyle.None;
+            }
+
+            if (PrefHelperTypesService.IsColor(item.value, out Color colorVal))
+            {
+                colorPreview.style.display = DisplayStyle.Flex;
+                colorPreview.style.backgroundColor = colorVal;
+                colorPreview.tooltip = $"Color Preview: #{ColorUtility.ToHtmlStringRGBA(colorVal)}";
+            }
+            else
+            {
+                colorPreview.style.display = DisplayStyle.None;
+            }
+
+            if (PrefHelperTypesService.IsVector(item.value, out string vecSummary))
+            {
+                vecBadge.style.display = DisplayStyle.Flex;
+                vecBadge.text = vecSummary;
+            }
+            else
+            {
+                vecBadge.style.display = DisplayStyle.None;
+            }
+
             Button deleteBtn = e.Q<Button>("deleteBtn");
             deleteBtn.userData = item.key;
 
@@ -711,6 +959,17 @@ namespace PlayerPrefsEditor.Editor
             else
             {
                 jsonBtn.style.display = DisplayStyle.None;
+            }
+
+            Button base64Btn = e.Q<Button>("base64Btn");
+            if (item.type == PrefType.String && PrefHelperTypesService.IsBase64(item.value, out _))
+            {
+                base64Btn.style.display = DisplayStyle.Flex;
+                base64Btn.userData = item;
+            }
+            else
+            {
+                base64Btn.style.display = DisplayStyle.None;
             }
         }
 
@@ -818,6 +1077,7 @@ namespace PlayerPrefsEditor.Editor
             }
 
             PrefItem item = _filteredPrefs[index];
+            string oldValue = item.value;
             string newValue = field.value;
             bool saved = false;
 
@@ -857,6 +1117,7 @@ namespace PlayerPrefsEditor.Editor
             if (saved)
             {
                 PlayerPrefs.Save();
+                AuditLogService.LogManualChange(item.key, PrefChangeType.Modified, oldValue, newValue, EditorApplication.timeSinceStartup);
             }
 
             CancelEditing(field);

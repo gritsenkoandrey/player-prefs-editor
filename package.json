@@ -1,8 +1,22 @@
 {
   "name": "com.gritsenkoandrey.playerprefs-editor",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "displayName": "Advanced PlayerPrefs Editor",
-  "description": "A powerful, UI Toolkit based PlayerPrefs editor and viewer.",
+  "description": "A powerful, feature-rich UI Toolkit based PlayerPrefs editor, profile manager, audit logger, and JSON diff utility for Unity.",
   "unity": "2021.3",
+  "author": {
+    "name": "Andrey Gritsenko",
+    "url": "https://github.com/gritsenkoandrey"
+  },
+  "keywords": [
+    "playerprefs",
+    "editor",
+    "json",
+    "diff",
+    "profiles",
+    "audit-log",
+    "ui-toolkit",
+    "utility"
+  ],
   "dependencies": {}
 }
