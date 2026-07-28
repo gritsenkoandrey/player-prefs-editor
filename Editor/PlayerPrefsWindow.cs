@@ -751,7 +751,7 @@ namespace PlayerPrefsEditor.Editor
                 }
             };
 
-            Button base64Btn = CreateIconButton("", "d_UnLOCKED", null, new Color(0.6f, 0.4f, 0.8f), Color.white, "Decode Base64 / Obfuscated string");
+            Button base64Btn = CreateIconButton("", "InspectorLock", null, new Color(0.6f, 0.4f, 0.8f), Color.white, "Decode Base64 / Obfuscated string");
             base64Btn.name = "base64Btn";
             base64Btn.style.width = 25;
             base64Btn.style.height = 20;
