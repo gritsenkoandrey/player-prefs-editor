@@ -17,6 +17,8 @@ namespace PlayerPrefsEditor.Editor
         public PrefsInfoPanel()
         {
             style.flexDirection = FlexDirection.Row;
+            style.flexShrink = 0;
+            style.minHeight = 26;
             style.paddingBottom = 4;
             style.paddingTop = 4;
             style.paddingLeft = 8;

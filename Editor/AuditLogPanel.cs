@@ -12,17 +12,86 @@ namespace PlayerPrefsEditor.Editor
         private readonly Label _titleLabel;
         private string _searchFilter = "";
 
+        private bool _isResizing;
+        private float _startMouseY;
+        private float _startHeight;
+        private const float MIN_PANEL_HEIGHT = 80f;
+        private const float MAX_PANEL_HEIGHT = 450f;
+
         public AuditLogPanel()
         {
             style.flexDirection = FlexDirection.Column;
             style.height = 160;
+            style.minHeight = MIN_PANEL_HEIGHT;
+            style.flexShrink = 0;
             style.backgroundColor = new Color(0.12f, 0.12f, 0.12f);
             style.borderTopWidth = 1;
             style.borderTopColor = Color.gray;
-            style.paddingTop = 4;
+            style.paddingTop = 0;
             style.paddingBottom = 4;
             style.paddingLeft = 8;
             style.paddingRight = 8;
+
+            VisualElement splitter = new ()
+            {
+                tooltip = "Drag to resize Audit Log panel height",
+                style =
+                {
+                    height = 6,
+                    backgroundColor = new Color(0.2f, 0.2f, 0.2f),
+                    marginBottom = 4,
+                    marginTop = 0
+                }
+            };
+
+            splitter.RegisterCallback<MouseEnterEvent>(_ =>
+            {
+                splitter.style.backgroundColor = new Color(0.35f, 0.6f, 0.9f);
+            });
+
+            splitter.RegisterCallback<MouseLeaveEvent>(_ =>
+            {
+                if (!_isResizing)
+                {
+                    splitter.style.backgroundColor = new Color(0.2f, 0.2f, 0.2f);
+                }
+            });
+
+            splitter.RegisterCallback<MouseDownEvent>(e =>
+            {
+                if (e.button == 0)
+                {
+                    _isResizing = true;
+                    _startMouseY = e.mousePosition.y;
+                    _startHeight = resolvedStyle.height > 0 ? resolvedStyle.height : style.height.value.value;
+                    splitter.CaptureMouse();
+                    e.StopPropagation();
+                }
+            });
+
+            splitter.RegisterCallback<MouseMoveEvent>(e =>
+            {
+                if (_isResizing)
+                {
+                    float deltaY = _startMouseY - e.mousePosition.y;
+                    float newHeight = Mathf.Clamp(_startHeight + deltaY, MIN_PANEL_HEIGHT, MAX_PANEL_HEIGHT);
+                    style.height = newHeight;
+                    e.StopPropagation();
+                }
+            });
+
+            splitter.RegisterCallback<MouseUpEvent>(e =>
+            {
+                if (_isResizing)
+                {
+                    _isResizing = false;
+                    splitter.ReleaseMouse();
+                    splitter.style.backgroundColor = new Color(0.2f, 0.2f, 0.2f);
+                    e.StopPropagation();
+                }
+            });
+
+            Add(splitter);
 
             VisualElement header = new ()
             {

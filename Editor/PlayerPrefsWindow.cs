@@ -55,7 +55,9 @@ namespace PlayerPrefsEditor.Editor
                     paddingBottom = 5,
                     paddingTop = 5,
                     paddingLeft = 5,
-                    alignItems = Align.Center
+                    alignItems = Align.Center,
+                    flexShrink = 0,
+                    minHeight = 32
                 }
             };
             
@@ -216,7 +218,9 @@ namespace PlayerPrefsEditor.Editor
                     paddingTop = 5,
                     paddingLeft = 5,
                     borderBottomWidth = 1,
-                    borderBottomColor = Color.gray
+                    borderBottomColor = Color.gray,
+                    flexShrink = 0,
+                    minHeight = 24
                 }
             };
             
