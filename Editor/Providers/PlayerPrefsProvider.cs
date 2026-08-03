@@ -130,7 +130,11 @@ namespace PlayerPrefsEditor.Editor.Providers
                         if (keyNode.Name == "key")
                         {
                             string actualKey = keyNode.InnerText;
-                            int hashIndex = actualKey.LastIndexOf("-h", StringComparison.Ordinal);
+                            int hashIndex = actualKey.LastIndexOf("_h", StringComparison.Ordinal);
+                            if (hashIndex <= 0)
+                            {
+                                hashIndex = actualKey.LastIndexOf("-h", StringComparison.Ordinal);
+                            }
                             if (hashIndex > 0)
                             {
                                 actualKey = actualKey.Substring(0, hashIndex);
@@ -139,12 +143,12 @@ namespace PlayerPrefsEditor.Editor.Providers
                             PrefType type = PrefType.Unknown;
                             string displayValue = "";
 
-                            if (valueNode.Name == "string")
+                            if (valueNode.Name == "string" || valueNode.Name == "data")
                             {
                                 type = PrefType.String;
                                 displayValue = PlayerPrefs.GetString(actualKey, "");
                             }
-                            else if (valueNode.Name == "integer")
+                            else if (valueNode.Name == "integer" || valueNode.Name == "true" || valueNode.Name == "false" || valueNode.Name == "boolean")
                             {
                                 type = PrefType.Int;
                                 displayValue = PlayerPrefs.GetInt(actualKey, 0).ToString();
@@ -152,7 +156,30 @@ namespace PlayerPrefsEditor.Editor.Providers
                             else if (valueNode.Name == "real")
                             {
                                 type = PrefType.Float;
-                                displayValue = PlayerPrefs.GetFloat(actualKey, 0f).ToString("G");
+                                displayValue = PlayerPrefs.GetFloat(actualKey, 0f).ToString("G", System.Globalization.CultureInfo.InvariantCulture);
+                            }
+
+                            if (type == PrefType.Unknown)
+                            {
+                                if (PlayerPrefs.GetInt(actualKey, 0) == PlayerPrefs.GetInt(actualKey, 1))
+                                {
+                                    type = PrefType.Int;
+                                    displayValue = PlayerPrefs.GetInt(actualKey, 0).ToString();
+                                }
+                                else if (Mathf.Approximately(PlayerPrefs.GetFloat(actualKey, 0f), PlayerPrefs.GetFloat(actualKey, 1f)))
+                                {
+                                    type = PrefType.Float;
+                                    displayValue = PlayerPrefs.GetFloat(actualKey, 0f).ToString("G", System.Globalization.CultureInfo.InvariantCulture);
+                                }
+                                else
+                                {
+                                    string strVal = PlayerPrefs.GetString(actualKey, null);
+                                    if (strVal != null)
+                                    {
+                                        type = PrefType.String;
+                                        displayValue = strVal;
+                                    }
+                                }
                             }
 
                             if (type != PrefType.Unknown)

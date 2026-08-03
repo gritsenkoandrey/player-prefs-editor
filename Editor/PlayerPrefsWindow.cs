@@ -312,6 +312,7 @@ namespace PlayerPrefsEditor.Editor
         {
             EditorApplication.update += OnEditorUpdate;
             EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
+            RefreshList();
         }
 
         private void OnDisable()
@@ -325,7 +326,12 @@ namespace PlayerPrefsEditor.Editor
         {
             if (state is PlayModeStateChange.ExitingPlayMode or PlayModeStateChange.EnteredEditMode)
             {
+                PlayerPrefs.Save();
                 CheckForChangesAndRefresh();
+            }
+            else if (state is PlayModeStateChange.EnteredPlayMode)
+            {
+                RefreshList();
             }
         }
 
@@ -350,7 +356,15 @@ namespace PlayerPrefsEditor.Editor
 
         private void CheckForChangesAndRefresh()
         {
+            PlayerPrefs.Save();
             List<PrefItem> currentPrefs = PlayerPrefsProvider.GetAllPrefs();
+
+            if (_allPrefs.Count == 0 && currentPrefs.Count > 0)
+            {
+                _allPrefs = currentPrefs;
+                ApplyFilters();
+                return;
+            }
             
             bool hasChanges = false;
 
@@ -438,6 +452,7 @@ namespace PlayerPrefsEditor.Editor
 
         private void RefreshList()
         {
+            PlayerPrefs.Save();
             _allPrefs = PlayerPrefsProvider.GetAllPrefs();
             ApplyFilters();
         }
